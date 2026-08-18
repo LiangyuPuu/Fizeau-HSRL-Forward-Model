@@ -5,7 +5,7 @@ atmospheric Rayleigh--Brillouin (RB) spectrum and the spectral response
 of a multichannel Fizeau-interferometer-based high-spectral-resolution
 lidar (HSRL).
 
-## 1. `Foward_mode.py`
+## 1. `Forward_mode.py`
 
 This module implements the forward model of the multichannel Fizeau
 lidar receiver.
@@ -32,7 +32,7 @@ function of the Fizeau interferometer.
 
 ### Main dependency
 
-`Foward_mode.py` imports the `Srb()` function from `TentiS6.py` to
+`Forward_mode.py` imports the `Srb()` function from `TentiS6.py` to
 calculate the atmospheric Rayleigh--Brillouin spectrum.
 
 ------------------------------------------------------------------------
@@ -65,7 +65,7 @@ pressure as a function of altitude.
 
 ------------------------------------------------------------------------
 
-## 3. `standard_atmosphere(2).py`
+## 3. `standard_atmosphere.py`
 
 This module provides atmospheric parameters based on the **1976 Standard
 Atmosphere**.
@@ -96,7 +96,7 @@ approximately 84.85 km.
 
 The calculation chain is
 
-`standard_atmosphere` → `TentiS6` → `Foward_mode`
+`standard_atmosphere` → `TentiS6` → `Forward_mode`
 
 Specifically:
 
@@ -104,7 +104,7 @@ Specifically:
     altitude.
 2.  `TentiS6` uses pressure and temperature to calculate the
     Rayleigh--Brillouin spectrum.
-3.  `Foward_mode` convolves the atmospheric spectrum with the laser and
+3.  `Forward_mode` convolves the atmospheric spectrum with the laser and
     Fizeau interferometer spectral response, adds the Mie contribution
     and Doppler shift, and calculates the signal recorded by each PMT
     channel.
