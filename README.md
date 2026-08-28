@@ -117,13 +117,3 @@ The scripts require Python 3 and the following packages:
 -   SciPy
 -   Matplotlib (only required for the included test/plotting programs)
 
-## File-name note
-
-`TentiS6.py` imports the atmosphere module using:
-
-`import standard_atmosphere as std`
-
-Therefore, when these files are distributed or executed together, the
-atmosphere file should be named `standard_atmosphere.py` rather than
-`standard_atmosphere(2).py`, unless the import statement is modified
-accordingly.
