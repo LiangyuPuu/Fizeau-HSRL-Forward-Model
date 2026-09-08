@@ -27,12 +27,22 @@ _LASER_SPECTRUM_CACHE = {}
 # transmission profile.
 _CAVITY_SPACING = 12.5e-3        # m
 _SPEED_OF_LIGHT = 299_792_458.0  # m s^-1
+_LASER_WAVELENGTH = 354.7e-9     # m
+_OPTICAL_FREQUENCY_GHZ = (
+    _SPEED_OF_LIGHT / _LASER_WAVELENGTH / 1e9
+)
 _FIZEAU_FSR_GHZ = (
     _SPEED_OF_LIGHT / (2.0 * _CAVITY_SPACING) / 1e9
 )
 
 
-def gaussian_airy_convolution(x, g_fwhm, airy_fwhm):
+def gaussian_airy_convolution(
+    x,
+    g_fwhm,
+    airy_fwhm,
+    divergence_half_angle=0.0,
+    angular_samples=64,
+):
    
     x = np.asarray(x, dtype=float)
 
@@ -63,17 +73,57 @@ def gaussian_airy_convolution(x, g_fwhm, airy_fwhm):
             "spectral range."
         )
 
+    divergence_half_angle = float(divergence_half_angle)
+
+    if (
+        not np.isfinite(divergence_half_angle)
+        or divergence_half_angle < 0.0
+        or divergence_half_angle >= 0.5 * np.pi
+    ):
+        raise ValueError(
+            "divergence_half_angle must be finite and in [0, pi/2) radians."
+        )
+
+    if not isinstance(angular_samples, (int, np.integer)) or angular_samples < 1:
+        raise ValueError("angular_samples must be a positive integer.")
+
     gaussian_sigma = g_fwhm / (2.0 * np.sqrt(2.0 * np.log(2.0)))
     gaussian = np.exp(-0.5 * (x / gaussian_sigma) ** 2)
 
     airy_coefficient = 1.0 / np.sin(
         np.pi * airy_fwhm / (2.0 * _FIZEAU_FSR_GHZ)
     ) ** 2
-    airy = 1.0 / (
-        1.0
-        + airy_coefficient
-        * np.sin(np.pi * x / _FIZEAU_FSR_GHZ) ** 2
-    )
+    if divergence_half_angle == 0.0:
+        airy = 1.0 / (
+            1.0
+            + airy_coefficient
+            * np.sin(np.pi * x / _FIZEAU_FSR_GHZ) ** 2
+        )
+    else:
+        # Uniformly filled circular angular cone.  Integrating uniformly in
+        # u = 1-cos(theta) is equivalent to the solid-angle weight
+        # sin(theta)dtheta/(1-cos(theta_max)).
+        nodes, weights = np.polynomial.legendre.leggauss(angular_samples)
+        u_max = 1.0 - np.cos(divergence_half_angle)
+        u = 0.5 * u_max * (nodes + 1.0)
+        angular_weights = 0.5 * weights
+        cos_theta = 1.0 - u
+
+        # Exact angular phase relative to the on-axis resonance.  This keeps
+        # the optical carrier term, which is essential for angular broadening.
+        phase = (
+            np.pi
+            * (
+                (_OPTICAL_FREQUENCY_GHZ + x[:, None])
+                * cos_theta[None, :]
+                - _OPTICAL_FREQUENCY_GHZ
+            )
+            / _FIZEAU_FSR_GHZ
+        )
+        directional_airy = 1.0 / (
+            1.0 + airy_coefficient * np.sin(phase) ** 2
+        )
+        airy = directional_airy @ angular_weights
     airy = np.where(np.abs(x) <= _FIZEAU_FSR_GHZ / 2.0, airy, 0.0)
 
     gaussian = _normalize_spectrum(gaussian, frequency_step)
@@ -121,6 +171,7 @@ def equation_mie(
     temperature,
     g_fwhm,
     airy_fwhm,
+    divergence_half_angle=0.0,
     frequency_step=0.0001,
     frequency_limit=20.0,
     channel_center=15.9,
@@ -154,6 +205,9 @@ def equation_mie(
         Gaussian FWHM of the laser–Fizeau response in GHz.
     airy_fwhm : float
         Airy FWHM of the Fizeau response in GHz.
+    divergence_half_angle : float, optional
+        Half-angle of a uniformly filled circular illumination cone in
+        radians. The default is 0 (collimated plane-wave illumination).
     frequency_step : float, optional
         Frequency-grid interval in GHz. The default is 0.001 GHz.
     frequency_limit : float, optional
@@ -202,6 +256,17 @@ def equation_mie(
     if channel_pitch <= 0.0 or active_width <= 0.0:
         raise ValueError(
             "channel_pitch and active_width must be positive."
+        )
+
+    divergence_half_angle = float(divergence_half_angle)
+
+    if (
+        not np.isfinite(divergence_half_angle)
+        or divergence_half_angle < 0.0
+        or divergence_half_angle >= 0.5 * np.pi
+    ):
+        raise ValueError(
+            "divergence_half_angle must be finite and in [0, pi/2) radians."
         )
 
     if active_width > channel_pitch:
@@ -284,6 +349,7 @@ def equation_mie(
     cache_key = (
         round(float(g_fwhm), 12),
         round(float(airy_fwhm), 12),
+        round(divergence_half_angle, 12),
         round(float(frequency_limit), 8),
         round(float(actual_frequency_step), 12),
     )
@@ -295,6 +361,7 @@ def equation_mie(
             frequency_grid,
             g_fwhm,
             airy_fwhm,
+            divergence_half_angle=divergence_half_angle,
         )
 
         laser_spectrum = _normalize_spectrum(

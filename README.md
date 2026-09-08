@@ -28,7 +28,20 @@ instrumental state. The model includes:
 
 The module also contains `gaussian_airy_convolution()`, which calculates
 the convolution of a Gaussian laser spectrum and the Airy transmission
-function of the Fizeau interferometer.
+function of the Fizeau interferometer. Both `gaussian_airy_convolution()`
+and `equation_mie()` accept `divergence_half_angle` in radians. For a
+uniformly filled circular illumination cone, the Airy response is averaged
+with the solid-angle weight before convolution with the Gaussian laser
+spectrum. The default value is zero, preserving the plane-wave model.
+
+For example, use a 0.88 mrad half-angle as follows:
+
+```python
+signal = equation_mie(
+    # existing arguments ...
+    divergence_half_angle=0.88e-3,
+)
+```
 
 ### Main dependency
 
@@ -116,4 +129,3 @@ The scripts require Python 3 and the following packages:
 -   NumPy
 -   SciPy
 -   Matplotlib (only required for the included test/plotting programs)
-
